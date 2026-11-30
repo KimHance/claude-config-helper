@@ -26,7 +26,7 @@
 - disable-model-invocation: true prevents Claude from auto-loading, user-only invocation
 - user-invocable: false hides from / menu, Claude-only invocation
 - allowed-tools pre-approves tool list for permission bypass during skill execution
-- model field overrides active model for skill duration
+- model field overrides active model for the turn when invoked with /name
 - effort field overrides session effort level
 - context: fork runs skill in isolated subagent context
 - agent field specifies subagent type (Explore, Plan, general-purpose, custom)
@@ -51,6 +51,7 @@
 - skillOverrides setting controls visibility (on/name-only/user-invocable-only/off)
 - /skills command shows available skills with visibility status
 - disableSkillShellExecution policy disables !`command` execution for user/project/plugin sources
+- PreSkillShellCommand hook event (v2.1.332+) can refuse a skill's inline !`command` shell commands as it loads; PreToolUse hooks do not fire for them
 
 ## Recommended
 - description should put key use case first to fit within character budget
@@ -76,3 +77,4 @@
 - Forked subagent context has no conversation history; write actionable tasks
 - context: fork only makes sense for skills with explicit instructions, not guidelines
 - context: fork skills without actionable task prompt return without meaningful output
+- Do not name a skill `computer-use` on Macs with computer use enabled; it is a reserved name, so your skill or command of that name stops loading (v2.1.332+)
