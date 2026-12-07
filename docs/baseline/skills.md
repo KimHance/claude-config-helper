@@ -29,6 +29,7 @@
 - model field overrides active model for skill duration
 - effort field overrides session effort level
 - context: fork runs skill in isolated subagent context
+- background: false (only with context: fork) keeps the forked skill in the conversation instead of running it in the background; default true
 - agent field specifies subagent type (Explore, Plan, general-purpose, custom)
 - hooks field scopes hooks to skill lifecycle
 - paths field uses glob patterns to limit auto-invocation to matching files
@@ -38,7 +39,7 @@
 - Plugin skills namespaced as /plugin-name:skill-name to prevent conflicts; the `name` frontmatter field determines the invocation name, allowing stable names across install methods
 - Live change detection for .claude/skills/ directories within current session
 - Nested .claude/skills/ discovery in subdirectories (monorepo support)
-- --add-dir included directories have skills/ loaded automatically with live reload
+- --add-dir included directories have .claude/skills/ loaded automatically with live reload
 - Skill content lifecycle: single message at invocation, persists until session end
 - Auto-compaction: 25k combined budget, 5k per skill preserved, older skills dropped
 - Skill descriptions truncated at 1,536 chars (description + when_to_use combined)
