@@ -21,6 +21,8 @@
 - $ARGUMENTS, $ARGUMENTS[N], $N for argument substitution
 - ${CLAUDE_SESSION_ID} provides session identifier for logging/correlation
 - ${CLAUDE_EFFORT} provides current effort level (low/medium/high/xhigh/max)
+- Project and plugin skills, commands, and agents whose frontmatter exceeds 64 KB do not load; /status names the file
+- claude -p with text or JSON output exits with status 1 (not 0) when a skill cannot build its prompt, such as when its !`command` fails
 
 ## Advanced
 - disable-model-invocation: true prevents Claude from auto-loading, user-only invocation
@@ -51,6 +53,8 @@
 - skillOverrides setting controls visibility (on/name-only/user-invocable-only/off)
 - /skills command shows available skills with visibility status
 - disableSkillShellExecution policy disables !`command` execution for user/project/plugin sources
+- background frontmatter field: background: false keeps a context: fork skill in the conversation instead of running it in the background
+- auto mode ignores approvals from hooks defined in skills, commands, and agents; hooks in settings and plugins can still approve
 
 ## Recommended
 - description should put key use case first to fit within character budget
