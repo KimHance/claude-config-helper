@@ -18,14 +18,15 @@
 
 ## Advanced
 - `/add-dir <path>` — add a working directory for file access during session; most `.claude/` config not loaded from added dirs (skills/ is the exception, and CLAUDE.md only with `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`)
-- `/agents` — manage subagent configurations (Running / Library tabs)
+- `/agents` — prints a reminder to ask Claude to create or manage subagents, or to edit `.claude/agents/` or `~/.claude/agents/` directly; on v2.1.197 and earlier, opens the subagent manager (Running / Library tabs)
 - `/autofix-pr [prompt]` — spawn a Claude Code on the web session that watches the PR for the current branch and pushes fixes; requires `gh` CLI
 - `/batch <instruction>` — bundled Skill; orchestrates large-scale parallel changes across the codebase via worktree-isolated background agents
-- `/branch [name]` (alias `/fork`) — branch the current conversation; `/fork` becomes a forked-subagent spawn when `CLAUDE_CODE_FORK_SUBAGENT=1`; success message includes the new branch's session ID for `/resume`
+- `/branch [name]` — branch the current conversation; success message includes the new branch's session ID for `/resume`
 - `/btw <question>` — quick side question that doesn't add to the conversation history
 - `/chrome` — configure Claude in Chrome integration
 - `/claude-api [migrate|managed-agents-onboard]` — bundled Skill; loads Claude API reference for the project's language; `migrate` upgrades existing API code to a newer model
 - `/clear [name]` (aliases `/reset`, `/new`) — start a new conversation; previous one stays in `/resume`; pass a name to label the previous conversation in the `/resume` picker
+- `/code-review [low|medium|high|xhigh|max|ultra] [--fix] [--comment] [pr#|branch|path]` (alias `/review`) — review the current diff, or a PR, branch, or path you pass, for correctness bugs; `--fix` applies the findings, `--comment` posts them to the PR, `ultra` runs a cloud review
 - `/color [color|default]` — set prompt-bar color (`red`/`blue`/`green`/`yellow`/`purple`/`orange`/`pink`/`cyan`); use `default` to reset, or run with no argument to pick a random color; syncs to claude.ai/code under Remote Control
 - `/compact [instructions]` — summarize conversation to free context; optional focus instructions
 - `/config` (alias `/settings`) — open Settings UI (theme, model, output style, etc.)
@@ -39,11 +40,13 @@
 - `/effort [level|auto]` — set model effort level (`low`/`medium`/`high`/`xhigh`/`max`); takes effect immediately; without an argument, opens an interactive slider
 - `/exit` (alias `/quit`) — exit CLI
 - `/export [filename]` — export conversation as plain text
-- `/extra-usage` — configure extra usage to keep working past rate limits
+- `/usage-credits` — configure usage credits to keep working past rate limits, or request them from your admin; previously `/extra-usage`
 - `/fast [on|off]` — toggle fast mode
-- `/feedback [report]` (alias `/bug`) — submit feedback
+- `/feedback [report]` — submit feedback; opens the same dialog as `/bug`
+- `/bug [report]` (alias `/share`) — report a bug or share your conversation; before v2.1.212, `/bug` and `/share` were aliases of `/feedback`
 - `/fewer-permission-prompts` — bundled Skill; scans transcripts and adds an allowlist to project settings
 - `/focus` — toggle focus view (last prompt + tool summary + final response); fullscreen-only; persists per `viewMode`
+- `/fork [prompt]` — copy the current conversation into a new background session and keep working here; when agent view is turned off, `/fork` starts a forked subagent instead
 - `/heapdump` — write JS heap snapshot to `~/Desktop` for diagnosing memory issues
 - `/help` — show help and available commands
 - `/hooks` — view hook configurations
@@ -68,21 +71,21 @@
 - `/privacy-settings` — view/update privacy settings (Pro/Max only)
 - `/radio` — open Claude FM lo-fi radio in browser; prints stream URL when no browser available (not available on Bedrock, Vertex, or Foundry)
 - `/recap` — one-line summary of current session
-- `/release-notes` — interactive changelog viewer
+- `/changelog` (alias `/release-notes`) — browse and search release notes for each version; the old name still works
 - `/reload-plugins` — reload all active plugins without restart
 - `/remote-control` (alias `/rc`) — make session controllable from claude.ai
 - `/remote-env` — configure default remote env for `--remote` web sessions
 - `/rename [name]` — rename session; auto-generates name if no arg
 - `/resume [session]` (alias `/continue`) — resume conversation by ID/name; finds sessions that created a PR via PR URL pasting (GitHub, GitHub Enterprise, GitLab, Bitbucket); offers to summarize stale, large sessions before re-reading
-- `/review [PR]` — review a PR locally; `/ultrareview` is the cloud variant
+- `/review [PR]` — alias of `/code-review`; review a PR locally; `/ultrareview` is the cloud variant
 - `/rewind` (aliases `/checkpoint`, `/undo`) — rewind conversation/code or summarize from a selected message
 - `/sandbox` — toggle sandbox mode (supported platforms only)
 - `/schedule [description]` (alias `/routines`) — create/list/run routines; conversational setup
 - `/security-review` — analyze pending changes for security vulnerabilities
 - `/setup-bedrock` — configure Amazon Bedrock auth/region/model pins (visible only with `CLAUDE_CODE_USE_BEDROCK=1`)
 - `/setup-vertex` — configure Google Vertex AI auth/project/region/model (visible only with `CLAUDE_CODE_USE_VERTEX=1`)
-- `/simplify [focus]` — bundled Skill; reviews recent changes for code reuse / quality / efficiency, applies fixes; runs 3 review agents in parallel
-- `/skills` — list skills; `t` sorts by token count; type to filter; `Space` cycles visibility states; `Enter` saves to `.claude/settings.local.json`
+- `/simplify [target]` — bundled Skill; reviews recent changes for code reuse / quality / efficiency, applies fixes; runs 4 review agents in parallel
+- `/skills` — list skills; `t` sorts by token count; type to filter; `Space` or `Enter` cycles visibility states; `Esc` saves to `.claude/settings.local.json` and closes
 - `/stats` — alias for `/usage` (opens Stats tab)
 - `/status` — open Settings UI on Status tab; usable while Claude is responding
 - `/statusline` — configure status line; auto-configures from shell prompt without args
@@ -90,11 +93,11 @@
 - `/tasks` (alias `/bashes`) — list/manage background tasks
 - `/team-onboarding` — generate team onboarding guide from past 30 days of usage
 - `/teleport` (alias `/tp`) — pull a Claude Code web session into this terminal (claude.ai subscription required)
-- `/terminal-setup` — configure terminal keybindings (visible only in terminals that need it: VS Code, Cursor, Windsurf, Alacritty, Zed)
+- `/terminal-setup` — configure terminal keybindings (visible only in terminals that need it: VS Code, Cursor, Devin Desktop, Alacritty, Zed)
 - `/theme` — change color theme; supports `auto`, light/dark, daltonized, ANSI, custom themes from `~/.claude/themes/` or plugins
 - `/tui [default|fullscreen]` — set terminal UI renderer
-- `/ultraplan <prompt>` — draft plan in ultraplan cloud session, review in browser
-- `/ultrareview [PR]` — deep multi-agent cloud review (Pro/Max free runs through 2026-05-05, then extra usage)
+- `/ultraplan <prompt>` — **Removed**; use plan mode instead. Previously sent a planning task to a cloud session for review in your browser
+- `/ultrareview [PR]` — deep multi-agent cloud review; alias of `/code-review ultra`; 3 free runs on Pro, Max, and Ultra, then usage credits
 - `/upgrade` — open upgrade page
 - `/usage` — show session cost, plan limits, activity stats
 - `/vim` — **Removed in v2.1.92**; toggle Vim editor mode via `/config → Editor mode`
@@ -107,12 +110,12 @@
 - Use `/copy` over manual selection in the terminal — its picker handles code blocks individually
 - Use `/diff` to review uncommitted changes per Claude turn before committing
 - Use `/permissions` to manage allow/ask/deny rules interactively rather than hand-editing settings
-- Use `/skills` and `/agents` to inspect what Claude can currently invoke; `/skills` also exposes visibility cycling for skillOverrides
+- Use `/skills` to inspect what Claude can currently invoke; `/skills` also exposes visibility cycling for skillOverrides (on v2.1.197 and earlier, `/agents` also opened an interface for inspecting subagents)
 - Use `/btw` for quick side questions that should not pollute history (no tool access either)
-- Use `/branch` (or `/fork` when `CLAUDE_CODE_FORK_SUBAGENT` unset) to preserve a snapshot of the conversation before a risky direction
+- Use `/branch` (or `/fork`, which copies the conversation into a background session) to preserve a snapshot of the conversation before a risky direction
 - Use `/rewind` (alias `/checkpoint`, `/undo`) to revert conversation or code state — preferred over manually re-typing
 - For team onboarding, run `/team-onboarding` to generate a paste-ready guide from your last 30 days
-- For deep code review prefer `/ultrareview` over `/review` when willing to trade time and tokens for thoroughness
+- For deep code review prefer `/code-review ultra` (alias `/ultrareview`) over `/review` when willing to trade time and tokens for thoroughness
 - For automation that should run on a schedule, prefer `/schedule` (routines) over `/loop` for cron-style cadence; `/loop` is for live in-session repetition
 - Use `/heapdump` and `/doctor` first when diagnosing local Claude Code issues before opening a feedback report
 
@@ -122,7 +125,7 @@
 - Do not assume every command listed in the docs is available — availability depends on platform, plan, and env vars; `/upgrade`, `/desktop`, `/setup-bedrock`, `/setup-vertex`, `/passes`, `/privacy-settings` only show conditionally
 - Do not type a command in the middle of a message — only the start of a message is recognized as a command boundary
 - Do not assume `/clear` and `/compact` do the same thing — `/clear` starts a new conversation, `/compact` summarizes in place
-- Do not assume `/fork` always branches the conversation — when `CLAUDE_CODE_FORK_SUBAGENT=1`, `/fork` spawns a forked subagent instead of conversation branching
+- Do not assume `/fork` always branches the conversation — it copies the conversation into a new background session; when agent view is turned off, it starts a forked subagent instead
 - Do not author new custom commands as `.claude/commands/<name>.md` — that path still works but skills (`.claude/skills/<name>/SKILL.md`) are the recommended path going forward
 - Do not assume `/btw` has tool access — it answers from existing context only and the answer is discarded, not appended to history
 - Do not run `/ultrareview` from a non-git directory or without authorization — it bills against extra usage after the free trial window

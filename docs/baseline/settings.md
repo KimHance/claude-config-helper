@@ -8,7 +8,7 @@
 - Settings are JSON files that configure Claude Code behavior across model, permissions, hooks, environment variables, plugins, and more
 - Five settings tiers, in precedence order (highest first): managed > `--settings` CLI flag > local (`.claude/settings.local.json`) > project (`.claude/settings.json`) > user (`~/.claude/settings.json`)
 - Local is gitignored (single user, single repo); project is checked into the repo (team-shared); user is per-machine for one user; managed is org-wide IT-deployed
-- Managed settings cannot be overridden by any other tier
+- Managed settings cannot be overridden by any other tier, except the keys listed under "Exceptions to managed settings precedence" (e.g., `disableClaudeAiConnectors`, `permissions.blockReadsOutsideWorkingDirectories`), which honor a restrictive value from a lower tier
 - Within the JSON, scalar keys are overridden by higher-precedence tiers; **array keys merge across all scopes** (concatenated, deduplicated)
 - The `$schema` field at the top of a settings file enables IDE autocomplete: `https://json.schemastore.org/claude-code-settings.json`
 - `/status` command shows which tiers are active, the origin of each, and reports validation errors
@@ -60,6 +60,17 @@
 - Some keys live in `~/.claude.json` (the global config, not `settings.json`): `autoConnectIde`, `autoInstallIdeExtension`, `externalEditorContext`; this file also holds OAuth session, per-project allowed tools, MCP user/local server configs, caches
 - SSH config (`sshConfigs[]`) is read only from managed and user settings, never from project/local
 - ENV vars that override settings: `CLAUDE_CODE_DISABLE_THINKING`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, `CLAUDE_CODE_ENABLE_AWAY_SUMMARY`, `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, `ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_NO_FLICKER`, `CLAUDE_CODE_USE_POWERSHELL_TOOL`, `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS`, `CLAUDE_CODE_SKIP_PROMPT_HISTORY`, `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`, `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS`, `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN`
+- `sandbox.network.allowLocalPorts` (macOS): lets sandboxed commands connect to specific localhost ports
+- `sandbox.allowNewRepositories` (macOS): lets sandboxed commands clone or create git repos inside the project
+- `sandbox.allowManagedExcludedCommandsOnly` (managed): only admins can exclude commands from the sandbox
+- `modelPicker`: sets your own model list on Bedrock and Vertex
+- `wheelScrollAccelerationEnabled`: default is off in Terminal.app, Ghostty and Rex; set `true` to re-enable
+- `permissions.webFetchAllowRulesSkipAsk` (managed): fetches allowed sites without asking
+- `permissions.blockReadsOutsideWorkingDirectories`: auto mode and plan mode no longer prompt for ordinary shell commands when on
+- `pluginRedirects` (managed): moves users from a plugin to a vetted copy in a managed marketplace
+- `autoCompactWindow` (managed): sets the auto-compact window
+- `inferenceIdpOidc` (managed, with `ANTHROPIC_BASE_URL`): company sign-in via identity provider, with no `apiKeyHelper`
+- Permission rule syntax `mcp__server__tool(param:pattern)`: deny or ask rules on one MCP tool parameter, e.g. `mcp__github__create_pull_request(repo:acme*)`
 
 ## Recommended
 - Use `.claude/settings.local.json` (gitignored) for personal overrides without polluting the team's project settings
@@ -97,3 +108,5 @@
 - Do not assume `tui: "fullscreen"` works on every terminal — fall back to `default` when issues appear
 - Do not put long ad hoc instructions in `outputStyle` — output styles are a structured mechanism documented separately
 - Do not depend on settings persisting across CLI versions — schema can evolve and `minimumVersion` may bump
+- Do not assume a `Bash(rm *)` or `Bash(sed *)` allow rule covers those commands when run through `xargs` — they now ask, or are refused in `claude -p`
+- Do not leave a trailing space on `sandbox.*` allowRead/allowWrite paths — a path ending in a space now matches only that exact name

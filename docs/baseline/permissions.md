@@ -7,13 +7,13 @@
 ## Fundamentals
 - Permissions control which tools Claude Code can use and which files / domains / resources it can touch
 - Three rule decisions: `allow` (auto-approve), `ask` (prompt for confirmation), `deny` (block); evaluated in order **deny → ask → allow**, first match wins
-- Tool tier baseline: read-only tools (Read/Grep/Glob, etc.) require no approval; Bash requires approval (with "yes don't ask again" remembered per project + command); file modifications require approval (remembered until session end)
+- Tool tier baseline: read-only tools (Read/Grep/Glob, etc.) require no approval within working directories; Bash requires approval (with "yes don't ask again" remembered per project + command); file modifications require approval (remembered until session end)
 - The `/permissions` command is the interactive UI for viewing and managing rules; lists each rule's source settings file
 - A rule format is `Tool` (matches all uses) or `Tool(specifier)` (specific match)
 - Settings precedence applies fully: managed > `--settings` flag > local > project > user; deny at any layer wins
 - Hook decisions cannot bypass deny or ask rules; deny rules still apply when a `PreToolUse` hook returned `allow`/`ask`
 - Hook exit-code-2 block takes precedence over allow rules (hook can block what permissions would otherwise allow)
-- Permissions and sandboxing are complementary: permissions cover all tools, sandboxing OS-enforces only Bash
+- Permissions and sandboxing are complementary: permissions cover all tools, sandboxing OS-enforces Bash, PowerShell, and Monitor commands
 - The `/permissions` UI also surfaces working directories and recent auto-mode denials
 
 ## Advanced
@@ -30,16 +30,16 @@
 - Bash process wrappers stripped before matching: `timeout`, `time`, `nice`, `nohup`, `stdbuf`; bare `xargs` (no flags) also stripped
 - Environment runners NOT stripped: `direnv exec`, `devbox run`, `mise exec`, `npx`, `docker exec` — write specific rules like `Bash(devbox run npm test)`
 - Exec wrappers always prompt (never auto-approved by prefix): `watch`, `setsid`, `ionice`, `flock`; same for `find -exec`/`-delete`
-- Read-only Bash commands run without prompt in every mode: `ls`, `cat`, `head`, `tail`, `grep`, `find`, `wc`, `diff`, `stat`, `du`, `cd`, read-only forms of `git`
+- Read-only Bash commands run without prompt in Manual mode (within working directories): `ls`, `cat`, `head`, `tail`, `grep`, `find`, `wc`, `diff`, `stat`, `du`, `cd`, read-only forms of `git`; in auto mode they can wait for the classifier's review
 - Unquoted globs allowed for fully-read-only commands (`ls *.ts`); commands with write/exec flags (`find`, `sort`, `sed`, `git`) still prompt with unquoted glob
-- `cd` into cwd / `additionalDirectories` is read-only; compound `cd packages/api && ls` runs without prompt; `cd` + `git` always prompts
+- `cd` into cwd / `additionalDirectories` is read-only; compound `cd packages/api && ls` runs without prompt; `cd` + `git` prompts when the `cd` changes into a different directory
 - PowerShell rules use same shape as Bash; aliases canonicalized (so `Get-ChildItem` rule also matches `gci`/`ls`/`dir`); case-insensitive; AST parsed; pipeline `|`, `;`, and (PS7+) `&&`/`||` split compound commands
 - Read/Edit specifier patterns (gitignore-spec): `//abs/path` (filesystem-absolute), `~/path` (home), `/path` (project-root-relative), `path` or `./path` (cwd-relative)
 - WARNING: `/Users/alice/file` is project-root-relative, NOT absolute; absolute requires `//Users/alice/file`
 - Windows paths normalized to POSIX: `C:\Users\alice` → `/c/Users/alice`; cross-drive `**` use `//**/.env`
 - `*` matches single dir; `**` matches recursively; bare `Read`/`Edit`/`Write` matches all
 - `Edit` rules apply to all built-in edit tools; `Read` rules best-effort on Read/Grep/Glob etc.
-- Read/Edit rules apply ONLY to built-in tools, NOT Bash subprocesses — `Read(./.env)` deny does not block `cat .env`; sandbox is needed for OS-level file enforcement
+- Read/Edit rules apply to built-in file tools, and in Bash to redirection targets and file commands Claude Code can analyze (`cat`, `head`, `tail`, `sed`, `tee`); so `Read(./.env)` deny blocks `cat .env`, but other Bash subprocesses (e.g. `grep -r` run from the directory, scripts that open files) can still read denied files; sandbox is needed for OS-level file enforcement
 - Symlink behavior: allow rules need BOTH symlink and target match (otherwise prompts); deny rules block if EITHER matches
 - WebFetch: `WebFetch(domain:example.com)` matches that domain; bare `WebFetch` matches all
 - WebFetch alone does NOT prevent network access — Bash with `curl`/`wget` can still hit any URL; combine with Bash deny rules or sandbox
@@ -47,13 +47,13 @@
 - Agent rules: `Agent(name)` matches a named subagent (built-in or custom); add to deny array or use `--disallowedTools` flag
 - Skill rules: `Skill(name)` exact, `Skill(name *)` prefix-with-args
 - `permissions.additionalDirectories` extends file access (not configuration discovery); files there follow the same permission rules as cwd
-- Configuration discovered from `--add-dir` directories: only skills (`.claude/skills/` with live reload), `enabledPlugins`/`extraKnownMarketplaces` from `.claude/settings.json`, and CLAUDE.md / `.claude/rules/` / `CLAUDE.local.md` only when `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`
-- Subagents, commands, output styles, hooks, and other settings are NOT loaded from `--add-dir`
+- Configuration discovered from `--add-dir` directories: skills (`.claude/skills/` with live reload), commands and subagents (no live reload), `enabledPlugins`/`extraKnownMarketplaces` from `.claude/settings.json`, and CLAUDE.md / `.claude/rules/` / `CLAUDE.local.md` only when `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`
+- Hooks, output styles, and other settings keys (beyond `enabledPlugins`/`extraKnownMarketplaces`) are NOT loaded from `--add-dir`
 - Working dir extension methods: `--add-dir <path>` at startup, `/add-dir` mid-session, or persistent via `permissions.additionalDirectories`
-- Workspace trust dialog: project-scope `allowed-tools` in skills, `headersHelper` in MCP, etc. take effect only after the user accepts the trust dialog
+- Workspace trust dialog: `headersHelper` in MCP, etc. take effect only after the user accepts the trust dialog
 - Managed-only permission policies: `allowManagedPermissionRulesOnly` (blocks user/project rule overrides), `allowManagedMcpServersOnly`, `allowManagedHooksOnly`, `allowedChannelPlugins`, `forceRemoteSettingsRefresh`, `pluginTrustMessage`, `sandbox.filesystem.allowManagedReadPathsOnly`, `sandbox.network.allowManagedDomainsOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `wslInheritsWindowsSettings`, `channelsEnabled`
 - `disableBypassPermissionsMode` works from any scope — a user can lock themselves out
-- Sandbox interaction: when sandbox enabled with `autoAllowBashIfSandboxed: true` (default), sandboxed Bash runs without prompts even with `ask: Bash(*)`; explicit deny still applies; `rm`/`rmdir` against `/`, home, or critical system paths still prompts
+- Sandbox interaction: when sandbox enabled with `autoAllowBashIfSandboxed: true` (default), sandboxed Bash runs without prompts even with `ask: Bash(*)` outside plan and auto modes; explicit deny still applies; `rm`/`rmdir` against `/`, home, or critical system paths still prompts
 
 ## Recommended
 - Use deny rules sparingly but decisively for secrets, credentials, and dangerous commands (`Read(./.env)`, `Read(./secrets/**)`, `Bash(curl *)`, `Bash(wget *)`)
@@ -75,7 +75,7 @@
 - Do not assume `/Users/alice/file` is absolute — it's project-root-relative; use `//Users/alice/file` for absolute
 - Do not rely on `Bash(prefix *)` to constrain arguments — flags-before-URL, redirects, env-var URL substitution, and extra spaces all bypass it
 - Do not assume `Bash(devbox run npm test)`-style runners are stripped — environment runners (`direnv exec`, `devbox run`, `mise exec`, `npx`, `docker exec`) are NOT stripped; specific rules are required
-- Do not assume `Read(./.env)` deny blocks `cat .env` in Bash — Read/Edit rules cover built-in tools only, not Bash subprocesses
+- Do not assume `Read(./.env)` deny blocks every Bash read of `.env` — recognized file commands such as `cat` are checked, but commands that read files without naming them (`grep -r` run from the directory) or scripts that open files themselves are not
 - Do not use `bypassPermissions` outside of isolated containers / VMs — it bypasses prompts on writes to `.git`/`.claude`/`.vscode`/`.idea`/`.husky`
 - Do not assume PowerShell aliases must be spelled exactly — they are canonicalized (case-insensitive); `Get-ChildItem`, `gci`, `ls`, `dir` all match the same rule
 - Do not assume `WebFetch(domain:x)` blocks Bash from reaching that domain — Bash `curl`/`wget` is unaffected

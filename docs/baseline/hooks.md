@@ -21,7 +21,7 @@
 ## Advanced
 - Hook event categories: session lifecycle, per-turn prompts, tool execution, permissions, file/config changes, context compaction, worktrees, tasks, subagents, MCP elicitation, notifications
 - Session lifecycle events: `SessionStart`, `Setup`, `SessionEnd`
-- `SessionStart` matchers: `startup`, `resume`, `clear`, `compact`
+- `SessionStart` matchers: `startup`, `resume`, `clear`, `compact`, `fork`
 - `Setup` matchers: `init`, `maintenance`; fires only with `--init-only`, `--init` in `-p`, or `--maintenance` in `-p`
 - `SessionEnd` matchers: `clear`, `resume`, `logout`, `prompt_input_exit`, `bypass_permissions_disabled`, `other`
 - Per-turn events: `UserPromptSubmit` (no matcher), `UserPromptExpansion` (matcher: command name), `Stop` (no matcher), `StopFailure` (matcher: error type)
@@ -44,10 +44,10 @@
 - `if` field on a handler narrows further within a matcher (e.g., `if: "Bash(git *)"`); only Bash arg-form parsing is fully supported
 - Hook handler options: `type`, `if`, `timeout`, `statusMessage`, `once` (only honored in skill frontmatter), `async`, `asyncRewake`, `command`/`url`/`server`/`tool`/`prompt`
 - Common stdin fields on every event: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`; subagent context adds `agent_id`, `agent_type`
-- Exit code 2 supported (blocking) by: `PreToolUse`, `PermissionRequest`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`, `SubagentStop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`, `ConfigChange` (except `policy_settings`), `PostToolBatch`, `PreCompact`, `WorktreeCreate`
+- Exit code 2 supported (blocking) by: `PreToolUse`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`, `SubagentStop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`, `ConfigChange` (except `policy_settings`), `PostToolBatch`, `PreCompact`, `WorktreeCreate`
 - `PreToolUse` decision: `hookSpecificOutput.permissionDecision` of `allow` / `deny` / `ask` / `defer` plus `permissionDecisionReason`; precedence across multiple hooks is `deny > defer > ask > allow`
 - `PreToolUse` and `PermissionRequest` can return `updatedInput` to modify the tool's arguments before execution
-- `defer` permission decision requires Claude Code v2.1.89+ and only works in `-p` mode with a single tool call
+- `defer` permission decision requires Claude Code v2.1.89+ and only works in `-p` mode; with several tool calls in one response, only the first stays deferred and Claude is told to retry the others (v2.1.349+)
 - Top-level JSON output keys: `continue`, `stopReason`, `suppressOutput`, `systemMessage`, `decision`, `reason`, `hookSpecificOutput`
 - `UserPromptSubmit` hooks can return `hookSpecificOutput.sessionTitle` to set the session title
 - `PostToolUse` and `PostToolUseFailure` hooks receive `duration_ms` in their input JSON (tool execution time, excluding permission prompts and PreToolUse hooks)
@@ -81,14 +81,14 @@
 - Define each conditional separately rather than trying to cram multiple conditions into a single matcher or `if`
 
 ## Anti-patterns
-- Hooks cannot block events that do not support exit code 2: `PostToolUse`, `PostToolUseFailure`, `StopFailure`, `SessionEnd`, `Notification`, `SubagentStart`, `WorktreeRemove`, `PostCompact`, `FileChanged`, `CwdChanged`, `InstructionsLoaded`
+- Hooks cannot block events that do not support exit code 2: `PostToolUse`, `PostToolUseFailure`, `StopFailure`, `SessionEnd`, `Notification`, `SubagentStart`, `PostCompact`, `FileChanged`, `CwdChanged`, `InstructionsLoaded`
 - Hooks cannot block `ConfigChange` matched on `policy_settings` (admin policy supersedes hooks)
 - Hook `permissionDecision: "allow"` does NOT override deny rules in `permissions`; deny still wins
-- `defer` permission decision fails for batches with more than one tool call; only single-tool batches support deferral
+- `defer` permission decision in a batch with more than one tool call: only the first call stays deferred and Claude is told to retry the others (v2.1.349+); do not assume every call in the batch is deferred
 - `FileChanged` matcher is NOT a regex — `*.env` does not match anything; only literal filenames pipe-separated work
 - `if` arg-form parsing is implemented for Bash; for other tools the condition may always match because the argument shape can't be parsed
 - `once: true` is silently ignored in `settings.json` and in agent frontmatter; only skill frontmatter honors it
-- Hook stdout exceeding 10,000 characters is truncated; do not rely on long-form output to inject context
+- Hook context output (`additionalContext`) exceeding 10,000 characters is saved to a file and replaced with a 2,000-character preview, not truncated; do not rely on long-form output to inject context
 - `mcp_tool` hooks fail (non-blocking error) if invoked from `SessionStart` / `Setup` before the MCP server has connected
 - Do not eval or shell-interpolate `tool_input` fields directly — `jq -r` and quoting are mandatory to avoid injection
 - HTTP hooks cannot block by HTTP status alone; status must be 2xx and the JSON body must carry the decision
