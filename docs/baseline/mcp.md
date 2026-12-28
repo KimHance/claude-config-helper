@@ -14,6 +14,7 @@
 - The `/mcp` slash command opens a panel that lists configured servers, their connection state, tool counts, and supports OAuth login / clearing auth / retry
 - The CLI surface is `claude mcp add`, `claude mcp add-json`, `claude mcp add-from-claude-desktop`, `claude mcp list`, `claude mcp get <name>`, `claude mcp remove <name>`, and `claude mcp serve`
 - The reserved server name is `workspace` — defining a server with that name causes Claude Code to skip it at load time and warn
+- Skills from MCP servers are generally available as of v2.1.353
 
 ## Advanced
 - `claude mcp add --transport http <name> <url>` adds a remote HTTP server; supports `--header "K: V"` (repeatable), `--scope`, `--callback-port`, `--client-id`, `--client-secret`
@@ -28,8 +29,8 @@
 - http/sse entry fields: `type`, `url`, `headers`, `oauth`, `headersHelper`, `alwaysLoad`
 - `oauth` object fields: `clientId`, `clientSecret` (use `--client-secret` flag, not in JSON), `callbackPort`, `authServerMetadataUrl` (v2.1.64+), `scopes` (space-separated string, RFC 6749)
 - Environment variable expansion in `.mcp.json`: `${VAR}` and `${VAR:-default}` work in `command`, `args`, `env`, `url`, `headers`
-- Required env vars without defaults cause config parse failure
-- Scope precedence (highest to lowest): local > project > user > plugin servers > claude.ai connectors
+- Unset env vars without defaults do not fail config parsing: the config still loads, the literal `${VAR}` text stays, and a warning appears in `claude mcp list` and `/mcp`
+- Scope precedence (highest to lowest): managedMcpServers (v2.1.259+) > local > project > user > plugin servers > claude.ai connectors
 - Scopes match by name; plugins/connectors match by endpoint (URL or command), so a duplicate endpoint is suppressed
 - Project-scoped servers in `.mcp.json` require user approval before use; reset with `claude mcp reset-project-choices`
 - Plugin-bundled MCP servers live in plugin's `.mcp.json` or inline in `plugin.json`; use `${CLAUDE_PLUGIN_ROOT}` for bundled files and `${CLAUDE_PLUGIN_DATA}` for persistent state
@@ -103,3 +104,4 @@
 - Do not invoke `mcp_tool` hook events from `SessionStart` / `Setup` — MCP servers may not be connected yet
 - Do not write secrets into `.mcp.json` for project-scope sharing — use env var expansion (`${API_KEY}`) so secrets stay out of version control
 - Do not invoke `headersHelper` from a project- or local-scope config without the user trusting the workspace first; the helper runs arbitrary shell
+- Do not use `claude mcp xaa`, `--xaa`, `CLAUDE_CODE_ENABLE_XAA`, or `oauth.xaa` / `xaaIdp` - the XAA sign-in was removed in v2.1.352; these servers now use standard OAuth in `/mcp`

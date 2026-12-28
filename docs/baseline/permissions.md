@@ -15,6 +15,8 @@
 - Hook exit-code-2 block takes precedence over allow rules (hook can block what permissions would otherwise allow)
 - Permissions and sandboxing are complementary: permissions cover all tools, sandboxing OS-enforces only Bash
 - The `/permissions` UI also surfaces working directories and recent auto-mode denials
+- Bare `Bash` or `WebFetch` deny removes that tool from context entirely; a scoped deny such as `Bash(rm *)` blocks only matching calls
+- `/permissions` changes apply from the next tool call (v2.1.234+)
 
 ## Advanced
 - Permission modes (`permissions.defaultMode`): `default` (prompt first use), `acceptEdits` (auto-accept edits + filesystem cmds in cwd / additionalDirectories), `plan` (read-only exploration), `auto` (research preview classifier-based with optional hard-deny rules), `dontAsk` (auto-deny unless pre-allowed), `bypassPermissions` (skip all prompts; root rm -rf still prompts)
@@ -54,6 +56,15 @@
 - Managed-only permission policies: `allowManagedPermissionRulesOnly` (blocks user/project rule overrides), `allowManagedMcpServersOnly`, `allowManagedHooksOnly`, `allowedChannelPlugins`, `forceRemoteSettingsRefresh`, `pluginTrustMessage`, `sandbox.filesystem.allowManagedReadPathsOnly`, `sandbox.network.allowManagedDomainsOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `wslInheritsWindowsSettings`, `channelsEnabled`
 - `disableBypassPermissionsMode` works from any scope — a user can lock themselves out
 - Sandbox interaction: when sandbox enabled with `autoAllowBashIfSandboxed: true` (default), sandboxed Bash runs without prompts even with `ask: Bash(*)`; explicit deny still applies; `rm`/`rmdir` against `/`, home, or critical system paths still prompts
+- `permissions.denyInsteadOfPrompting: true` denies calls that would prompt and works with the current mode (unlike `dontAsk`); set it in user or managed settings
+- Bash wrappers `command` and `builtin` (and zsh `noglob`) are stripped before matching; `command -v` and zsh `nocorrect` are not
+- `find` with `-rm`, `-fprint`, or `-files0-from` always prompts in `default` (Manual) mode, like `-exec` and `-delete`
+- Sandbox auto-allow (`sandbox.autoAllowBashIfSandboxed`) is not applied in `auto` mode (v2.1.345+) or `plan` mode
+- `autoMode.soft_deny` is shown to the auto mode classifier alongside `permissions.deny` and `autoMode.hard_deny` (v2.1.353)
+- MCP deny and ask rules can match one tool parameter in settings files, e.g. `mcp__github__create_pull_request(repo:acme*)` (v2.1.352+)
+- `WebFetch(domain:*.example.com)` matches subdomains at any depth but not the apex; wildcard domain patterns require v2.1.172+
+- Bare filenames match at any depth (`Read(.env)` equals `Read(**/.env)`); `src/**` in allow rules matches only `<cwd>/src`
+- Project-scope `permissions.allow` and `additionalDirectories` take effect only after workspace trust; project `deny` and `ask` do not require trust
 
 ## Recommended
 - Use deny rules sparingly but decisively for secrets, credentials, and dangerous commands (`Read(./.env)`, `Read(./secrets/**)`, `Bash(curl *)`, `Bash(wget *)`)
@@ -87,3 +98,9 @@
 - Do not assume Read deny rules cover symlinks pointing into denied dirs from elsewhere — they do, but allow rules don't (allow needs both symlink and target to match)
 - Do not configure `auto` mode without telling the classifier which infra you trust (see auto mode config)
 - Do not place rules expected to be policy-binding in user or project settings if managed settings are required — only managed-tier guarantees enforcement
+- Do not expect `Write(path)`, `Glob(path)`, or `Grep(path)` rules to match; use `Edit(path)` or `Read(path)` instead
+- Do not rely on `.claudeignore` to restrict access; it has no effect, so move its entries into `Read` deny rules
+- Do not write parameter rules on primary content fields (`command`, `file_path`, `path`, `notebook_path`, `url`), e.g. `Bash(command:rm *)`; they are ignored with a startup warning
+- Do not assume a `Read` deny covers `NotebookEdit`; add an `Edit` deny rule for it
+- Do not assume an allow rule such as `Bash(rm *)` covers `rm` run through `xargs`; since v2.1.347 it asks, or is refused in `claude -p`
+- Do not expect a `PreToolUse` hook `allow` from a skill, command, or subagent to skip prompts in auto mode; it is ignored there (v2.1.345+), while deny still applies

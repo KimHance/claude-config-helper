@@ -8,8 +8,8 @@
 - Settings are JSON files that configure Claude Code behavior across model, permissions, hooks, environment variables, plugins, and more
 - Five settings tiers, in precedence order (highest first): managed > `--settings` CLI flag > local (`.claude/settings.local.json`) > project (`.claude/settings.json`) > user (`~/.claude/settings.json`)
 - Local is gitignored (single user, single repo); project is checked into the repo (team-shared); user is per-machine for one user; managed is org-wide IT-deployed
-- Managed settings cannot be overridden by any other tier
-- Within the JSON, scalar keys are overridden by higher-precedence tiers; **array keys merge across all scopes** (concatenated, deduplicated)
+- Managed settings cannot be overridden by any other tier, except a few security keys where a restrictive value from a lower tier wins (e.g., `disableClaudeAiConnectors: true`)
+- Within the JSON, scalar keys are overridden by higher-precedence tiers; **array keys merge across all scopes** (concatenated, deduplicated), except `fallbackModel`, `modelPicker`, `availableModels` (when managed defines it), and `modelSettings`, which take the whole value from one source
 - The `$schema` field at the top of a settings file enables IDE autocomplete: `https://json.schemastore.org/claude-code-settings.json`
 - `/status` command shows which tiers are active, the origin of each, and reports validation errors
 - Automatic timestamped backups are created for settings files; the 5 most recent are retained
@@ -60,6 +60,10 @@
 - Some keys live in `~/.claude.json` (the global config, not `settings.json`): `autoConnectIde`, `autoInstallIdeExtension`, `externalEditorContext`; this file also holds OAuth session, per-project allowed tools, MCP user/local server configs, caches
 - SSH config (`sshConfigs[]`) is read only from managed and user settings, never from project/local
 - ENV vars that override settings: `CLAUDE_CODE_DISABLE_THINKING`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, `CLAUDE_CODE_ENABLE_AWAY_SUMMARY`, `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, `ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_NO_FLICKER`, `CLAUDE_CODE_USE_POWERSHELL_TOOL`, `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS`, `CLAUDE_CODE_SKIP_PROMPT_HISTORY`, `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`, `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS`, `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN`
+- Permission guards a lower tier can set to `true` even when managed sets `false`: `permissions.blockReadsOutsideWorkingDirectories` (`true`, v2.1.257+), `permissions.blockWritesOutsideWorkingDirectories` (`true`, v2.1.314+), `permissions.denyInsteadOfPrompting` (`true` from `~/.claude/settings.json` or `--settings` only, v2.1.319+)
+- Restrictive-value keys honored from any scope even when managed disagrees: `disableClaudeAiConnectors` (`true`), `isolatePeerMachines` (`true`), `enableArtifact` (`false`), `disableArtifact` (`true`) (v2.1.242+ for the artifact pair)
+- `maxEffortLevel`: a lower cap from any scope, including `--settings`, applies over a higher managed cap (v2.1.267+)
+- `modelPicker`: one ordered list plus a replace flag; taken whole from managed, `--settings`, or user settings, and ignored in project and local settings (v2.1.242+)
 
 ## Recommended
 - Use `.claude/settings.local.json` (gitignored) for personal overrides without polluting the team's project settings
@@ -97,3 +101,7 @@
 - Do not assume `tui: "fullscreen"` works on every terminal — fall back to `default` when issues appear
 - Do not put long ad hoc instructions in `outputStyle` — output styles are a structured mechanism documented separately
 - Do not depend on settings persisting across CLI versions — schema can evolve and `minimumVersion` may bump
+- Do not set `permissions.defaultMode` to `auto` or `bypassPermissions` in project or local settings — it is not honored there (`bypassPermissions` was honored from any file before v2.1.257); use user or managed settings, or `--permission-mode` for one session
+- Do not put telemetry export variables in an `env` block in project or local settings — they are ignored there, apart from a few off values
+- Do not pass `prependPlugins` (or other managed or global config keys) through `--settings` — it cannot be set that way
+- Do not expect `permissions.allow` rules or most `env` values in a committed `.claude/settings.json` to apply before each teammate trusts the folder — `deny` and `ask` rules apply immediately
