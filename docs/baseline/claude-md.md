@@ -15,16 +15,17 @@
 - `/init` generates a starting CLAUDE.md by analyzing the codebase; if a file already exists it suggests improvements rather than overwriting
 - `CLAUDE_CODE_NEW_INIT=1` enables an interactive multi-phase `/init` flow that proposes CLAUDE.md, skills, and hooks together
 - `/memory` slash command opens a panel listing all loaded CLAUDE.md / CLAUDE.local.md / rules files
+- With `CLAUDE_CONFIG_DIR` set, `~/.claude` instructions stop loading (v2.1.347+); to keep them, add `@~/.claude/CLAUDE.md` to `$CLAUDE_CONFIG_DIR/CLAUDE.md`
 
 ## Advanced
 - Managed policy CLAUDE.md locations: macOS `/Library/Application Support/ClaudeCode/CLAUDE.md`, Linux/WSL `/etc/claude-code/CLAUDE.md`, Windows `C:\Program Files\ClaudeCode\CLAUDE.md`
 - Managed policy CLAUDE.md cannot be excluded by user settings — it always applies
 - Project CLAUDE.md may live at either `./CLAUDE.md` or `./.claude/CLAUDE.md`; both are picked up
 - `CLAUDE.local.md` exists per-worktree (since gitignored) — sharing personal instructions across worktrees requires importing from `~/.claude/`
-- `@path/to/file` import syntax: imported files expand inline at session start, max recursion depth 5
+- `@path/to/file` import syntax: imported files expand inline at session start, maximum depth of four hops
 - Import paths can be relative (resolved against the file containing the import, not cwd) or absolute (`@~/.claude/foo.md` or `@/abs/path.md`)
 - First time Claude Code sees external imports it shows an approval dialog; declining permanently disables those imports
-- `AGENTS.md` is NOT read by Claude Code; if a repo uses AGENTS.md, create a CLAUDE.md that does `@AGENTS.md` and append Claude-specific instructions
+- `AGENTS.md` is read by Claude Code (v2.1.277+) by default only when no `CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above it; otherwise the `CLAUDE.md` files load instead. To share one file when a CLAUDE.md is present, create a CLAUDE.md that does `@AGENTS.md` and append Claude-specific instructions
 - Block-level HTML comments (`<!-- ... -->`) in CLAUDE.md are stripped before injection into context — useful for maintainer notes that should not consume tokens
 - Comments inside code blocks are preserved
 - The Read tool shows comments as-is (they reappear if a CLAUDE.md is read directly)
@@ -62,10 +63,11 @@
 - Use `claudeMdExcludes` in `settings.local.json` to skip irrelevant ancestor CLAUDE.md files in monorepos
 - For things that must run at fixed lifecycle events (pre-commit, post-edit), use hooks instead of writing instructions in CLAUDE.md
 - For instructions you want at the system-prompt level (not user-message level), use `--append-system-prompt`
+- Run `/doctor prompt-audit` periodically to find outdated instructions, references to missing files or commands, and conflicting files (requires v2.1.283+)
 
 ## Anti-patterns
 - Do not treat CLAUDE.md as enforcement — it is a user message after the system prompt; vague or contradictory instructions get inconsistent behavior
-- Do not put `AGENTS.md` content where Claude Code expects `CLAUDE.md` — Claude Code does not read AGENTS.md; bridge with `@AGENTS.md` import
+- Do not put `AGENTS.md` content where Claude Code expects `CLAUDE.md` — Claude Code reads `AGENTS.md` only when no `CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above it; when one does, bridge with `@AGENTS.md` import
 - Do not bloat CLAUDE.md past ~200 lines — adherence drops and context cost rises
 - Do not assume `@path` imports reduce context cost — imported content still loads at launch alongside the parent
 - Do not assume nested CLAUDE.md files reload after `/compact` — only the project-root CLAUDE.md is re-injected; nested files come back when Claude next reads matching subdirectory files

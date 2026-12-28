@@ -58,6 +58,7 @@
 - Use `--plugin-url` only for archives you control or trust — same trust considerations as any plugin source
 - After conversion from standalone, delete the original `.claude/` files to avoid duplicate-name resolution surprises
 - Keep `commands/` only for legacy migration; author new plugin extensions as `skills/`
+- To move users from a plugin to a vetted copy in a marketplace your organization manages, use the managed `pluginRedirects` setting, which keeps their enabled state and non-secret options
 
 ## Anti-patterns
 - Do not put `commands/`, `agents/`, `skills/`, `hooks/`, `.mcp.json`, etc. inside `.claude-plugin/` — only `plugin.json` belongs there

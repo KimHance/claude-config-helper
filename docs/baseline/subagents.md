@@ -8,7 +8,7 @@
 - Subagents are specialized AI assistants that handle specific kinds of tasks in their own isolated context window
 - Subagent files are Markdown with YAML frontmatter at `.claude/agents/<name>.md` (project) or `~/.claude/agents/<name>.md` (user)
 - Required frontmatter fields are `name` (lowercase letters and hyphens) and `description` (when Claude should delegate to it)
-- The markdown body becomes the subagent's system prompt; subagents receive only this prompt plus basic environment details
+- The markdown body becomes the subagent's system prompt; subagents receive this prompt, the delegation message, basic environment details, and CLAUDE.md (skipped for Explore, Plan, and web-fetch)
 - Each subagent runs in its own context window with custom system prompt, specific tool access, and independent permissions
 - Claude automatically delegates when a request matches the subagent's `description`; "use proactively" phrasing in description encourages delegation
 - Subagents are spawned via the Agent tool (renamed from Task in version 2.1.63; `Task(...)` references still work as aliases)
@@ -31,7 +31,7 @@
 - `initialPrompt` is auto-submitted as the first user turn when the agent runs as the main session via `--agent` or `agent` setting
 - `background: true` always runs the subagent as a background task; default false
 - `color` accepts `red`/`blue`/`green`/`yellow`/`purple`/`orange`/`pink`/`cyan` for display in task list and transcript
-- Built-in subagents: Explore (Haiku, read-only), Plan (inherits model, read-only, used in plan mode), general-purpose (all tools, inherits model), plus helpers `statusline-setup` (Sonnet) and `claude-code-guide` (Haiku)
+- Built-in subagents: Explore (parent conversation's model, read-only), Plan (inherits model, read-only, used in plan mode), general-purpose (all tools, inherits model), plus helpers `statusline-setup` (Sonnet) and `claude-code-guide` (Haiku)
 - Subagent scope priority: managed settings > `--agents` CLI flag > project `.claude/agents/` > user `~/.claude/agents/` > plugin `agents/` directory
 - Plugin subagents appear in `/agents` and are referenced as `<plugin-name>:<agent-name>`
 - `/agents` command opens a tabbed UI (Running / Library) for managing subagents; supports "Generate with Claude" to author the system prompt
@@ -39,18 +39,19 @@
 - `--agents '<JSON>'` CLI flag defines session-only subagents inline; supports the same fields as file-based, with `prompt` instead of markdown body
 - Disable specific subagents via `permissions.deny: ["Agent(name)"]` in settings, or `--disallowedTools "Agent(name)"`
 - Restrict which subagents an agent can spawn via `tools: Agent(worker, researcher)` (allowlist); `Agent` alone allows any; omitting `Agent` disallows all
-- This restriction applies only to agents running as main thread (`claude --agent`); subagents themselves cannot spawn other subagents
+- This restriction applies only to agents running as main thread (`claude --agent`); nested spawning is otherwise allowed up to the spawn depth (default three layers below the main conversation; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes it, `1` disables nesting)
 - Subagent file edits to disk require session restart; `/agents` interface changes apply immediately
-- Resolution order for the model: `CLAUDE_CODE_SUBAGENT_MODEL` env var > per-invocation `model` parameter > frontmatter `model` > main conversation's model
+- Resolution order for the model: per-invocation `model` parameter (aliases only) > frontmatter `model` > `CLAUDE_CODE_SUBAGENT_MODEL` env var > main conversation's model
 - Subagents support hooks `PreToolUse`, `PostToolUse`, and `Stop` (converted to `SubagentStop` at runtime); main session can also subscribe via `SubagentStart`/`SubagentStop` in `settings.json`
 - Hooks receive the active effort level via `effort.level` JSON input field and `$CLAUDE_EFFORT` environment variable
 - Subagent transcripts persist at `~/.claude/projects/{project}/{sessionId}/subagents/agent-{agentId}.jsonl`, independent of main conversation, cleaned per `cleanupPeriodDays` (default 30)
 - Subagents support auto-compaction at ~95% capacity by default; `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` lowers the threshold
-- Foreground subagents block main conversation; background subagents pre-approve permissions before launch and auto-deny anything not pre-approved
+- Foreground subagents block main conversation; background subagents pre-approve permissions before launch, and permission prompts from background subagents surface in the main session, naming the asking subagent (Esc denies one tool call)
 - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` disables all background task functionality; Ctrl+B backgrounds a running task
-- Fork mode (experimental, `CLAUDE_CODE_FORK_SUBAGENT=1`, requires v2.1.117+): spawns a fork that inherits full conversation history, system prompt, tools, model; `/fork <directive>` triggers it; forks cannot spawn further forks
+- Fork mode (`CLAUDE_CODE_FORK_SUBAGENT`, requires v2.1.117+; on by default in interactive sessions, `CLAUDE_CODE_FORK_SUBAGENT=0` disables it): spawns a fork that inherits full conversation history, system prompt, tools, model; `/fork <directive>` triggers it; forks cannot spawn further forks
 - Resume an existing subagent via `SendMessage` tool with the agent ID; requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`
 - MCP servers can be scoped to subagents via the `mcpServers` field; the `alwaysLoad` option on an MCP server ensures all its tools are available to subagents without tool-search deferral
+- Concurrent subagents default to 64 (32 with 4 GB of memory or less); `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` overrides the limit (v2.1.349+)
 
 ## Recommended
 - Design each subagent to excel at one specific task; write detailed `description` so Claude knows when to delegate
@@ -72,7 +73,7 @@
 - Use `@-mention` to guarantee a specific subagent runs for one task instead of relying on automatic delegation
 
 ## Anti-patterns
-- Subagents cannot spawn other subagents; nested delegation is unsupported — use Skills or chain from main conversation instead
+- Nested subagent delegation is limited by spawn depth (default three layers below the main conversation; `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` changes it, `1` disables nesting) — use Skills or chain from main conversation instead when depth is not enough
 - Do not use subagents for tasks needing frequent back-and-forth or iterative refinement; main conversation is better
 - Do not assume a subagent inherits skills from the parent; always list them explicitly in `skills` field
 - Do not edit `.claude/agents/` files directly during a session expecting changes to apply; restart, or use `/agents`

@@ -19,6 +19,7 @@
 - Multi-line variant using ```! fenced code blocks for multiple commands
 - ${CLAUDE_SKILL_DIR} resolves to skill directory path
 - $ARGUMENTS, $ARGUMENTS[N], $N for argument substitution
+- $N written directly after one or two capitals (such as ID$1) stays as written and is not substituted; use $ARGUMENTS[1] instead
 - ${CLAUDE_SESSION_ID} provides session identifier for logging/correlation
 - ${CLAUDE_EFFORT} provides current effort level (low/medium/high/xhigh/max)
 
@@ -76,3 +77,4 @@
 - Forked subagent context has no conversation history; write actionable tasks
 - context: fork only makes sense for skills with explicit instructions, not guidelines
 - context: fork skills without actionable task prompt return without meaningful output
+- In `claude -p` and piped runs, `!` shell lines in skills with piped arguments beyond one plain word are left for Claude to run; pass trusted arguments in the prompt instead
